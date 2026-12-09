@@ -10,4 +10,3 @@ url: https://connect.posit.cloud/joevan/content/01a253e7-f240-f496-6b1a-6b4b5cd0
 version: 1
 asMultiple: FALSE
 asStatic: FALSE
-ignoredFiles: api.R|app-archvie.R|geocoded.rds

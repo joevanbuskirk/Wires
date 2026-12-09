@@ -10,21 +10,18 @@ library(stringr)
 # 1. DATA
 # ==================================================
 
-# Your existing API function
-# Replace get_alerts() with your actual function name
-
-load_alerts <- function() {
+load_alerts <- function(lim = 400) {
   
-  base_url <- 'https://wires.xmatters.com/api/xm/1/people/0e126ce9-2f23-4040-b48a-42f301ffa0fe/user-alerts/'
+  base_url <- 'https://wires.xmatters.com/api/xm/1/people/%s/user-alerts/'
   
   response <- GET(
-    url = base_url,
+    url = sprintf(base_url, Sys.getenv("XM_USERID")),
     authenticate(Sys.getenv("XM_USERNAME"),
                  Sys.getenv("XM_PASSWORD")),
     query = list(
       status = 'ACTIVE',
       offset = 0,
-      limit = 400
+      limit = lim
     ),
     accept("application/json")
   )
@@ -159,26 +156,37 @@ ui <- fluidPage(
   # -----------------------------
   
   fluidRow(
-    
     column(
-      4,
+      3,
       h4(textOutput("record_count"))
     ),
     
     column(
-      4,
-      textOutput("last_updated")
+      3,
+      downloadButton(
+        "download_csv",
+        "Export CSV",
+        icon = icon("download"),
+        class = "btn-default"
+      )
     ),
     
     column(
-      4,
+      3,
+      textOutput("last_updated")
+    ),
+    
+    
+    column(
+      3,
       actionButton(
         "refresh",
         "Refresh API",
         icon = icon("refresh"),
         class = "btn-primary"
       )
-    )
+    ),
+    
     
   ),
   
@@ -193,7 +201,7 @@ ui <- fluidPage(
     # LEFT COLUMN: TABLE
     
     column(
-      width = 7,
+      width = 6,
       
       h4("Alerts"),
       
@@ -204,7 +212,7 @@ ui <- fluidPage(
     # RIGHT COLUMN: MESSAGE
     
     column(
-      width = 5,
+      width = 6,
       
       h4("Alert message"),
       
@@ -402,6 +410,31 @@ server <- function(input, output, session) {
   # Alerts table
   # ------------------------------------------------
   
+  output$download_csv <- downloadHandler(
+    filename = function() {
+      paste0(
+        "wires_alerts_",
+        format(Sys.time(), "%Y-%m-%d_%H%M", tz = "Australia/Sydney"),
+        ".csv"
+      )
+    },
+    content = function(file) {
+      req(alerts())
+      
+      export_df <- alerts() |>
+        dplyr::mutate(
+          date_posted = format(
+            date_posted,
+            "%Y-%m-%d %H:%M:%S",
+            tz = "Australia/Sydney"
+          )
+        )
+      
+      write.csv(export_df, file, row.names = FALSE)
+    }
+  )
+  
+  
   output$alerts_table <- DT::renderDT({
     
     df <- filtered_alerts() %>%
@@ -514,8 +547,7 @@ server <- function(input, output, session) {
     }
     
     # Convert newline characters into HTML breaks
-    # Escape HTML to display message text safely
-    
+
     formatted_message <- gsub(
       "\r\n|\r|\n",
       "<br>",
